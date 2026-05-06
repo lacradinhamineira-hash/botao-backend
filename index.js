@@ -1,12 +1,13 @@
 const express = require('express');
+const cors = require('cors');
+
 const app = express();
-
 app.use(express.json());
-app.use(require('cors')());
+app.use(cors());
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-// ===== LISTA =====
+// ===== BASE DE DADOS (TEMPORÁRIA) =====
 const locais = [
   {
     nome: "Padaria Central",
@@ -25,10 +26,28 @@ const locais = [
     aberto: true,
     vantagem: false,
     urgente: true
+  },
+  {
+    nome: "Lanchonete Noite",
+    lat: -21.419,
+    lng: -45.942,
+    tipo: "jantar",
+    aberto: true,
+    vantagem: true,
+    urgente: false
+  },
+  {
+    nome: "Posto 24h",
+    lat: -21.418,
+    lng: -45.943,
+    tipo: "urgencia",
+    aberto: true,
+    vantagem: false,
+    urgente: true
   }
 ];
 
-// ===== HORÁRIO =====
+// ===== DEFINIR TIPO POR HORÁRIO =====
 function tipoPorHorario() {
   const hora = new Date().getHours();
 
@@ -38,7 +57,7 @@ function tipoPorHorario() {
   return "urgencia";
 }
 
-// ===== DISTÂNCIA =====
+// ===== CALCULAR DISTÂNCIA =====
 function calcularDistancia(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -51,10 +70,10 @@ function calcularDistancia(lat1, lon1, lat2, lon2) {
     Math.sin(dLon / 2) ** 2;
 
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c * 1000;
+  return R * c * 1000; // metros
 }
 
-// ===== ALGORITMO =====
+// ===== ALGORITMO PRINCIPAL =====
 function gerarResultados(userLat, userLng) {
   const tipoAtual = tipoPorHorario();
 
@@ -65,7 +84,9 @@ function gerarResultados(userLat, userLng) {
       const distancia = calcularDistancia(userLat, userLng, l.lat, l.lng);
 
       let score = 0;
-      score += (1000 - distancia);
+
+      // prioridade
+      score += (1000 - distancia); // proximidade
       if (l.vantagem) score += 200;
       if (l.urgente) score += 150;
 
@@ -80,23 +101,31 @@ function gerarResultados(userLat, userLng) {
     .slice(0, 5);
 }
 
-// ===== ROTA =====
+// ===== ROTA PRINCIPAL =====
 app.get('/agora', (req, res) => {
   const { lat, lng } = req.query;
 
   if (!lat || !lng) {
-    return res.status(400).json({ erro: "Envie lat e lng" });
+    return res.status(400).json({
+      erro: "Envie lat e lng"
+    });
   }
 
   const resultados = gerarResultados(Number(lat), Number(lng));
 
   res.json({
     agora: new Date(),
+    contexto: tipoPorHorario(),
     opcoes: resultados
   });
 });
 
+// ===== ROTA TESTE =====
+app.get('/', (req, res) => {
+  res.send("🔥 BOTÃO API ONLINE");
+});
+
 // ===== START =====
 app.listen(PORT, () => {
-  console.log(`🔥 Rodando em http://localhost:${PORT}`);
+  console.log(`🔥 Rodando na porta ${PORT}`);
 });
